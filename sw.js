@@ -1,5 +1,5 @@
 /* DERBİ LAB service worker: önce ağ, ağ yoksa kayıtlı kopya. Online mod yine internet ister. */
-const CACHE = 'derbilab-v4';
+const CACHE = 'derbilab-v5';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

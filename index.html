@@ -223,7 +223,7 @@ select:focus,input:focus{border-color:var(--lime)}
 
 /* animasyon */
 .anim{position:relative;padding:12px 12px 4px;border-bottom:1px solid var(--line)}
-.anim canvas{display:block;width:min(100%,680px);aspect-ratio:105/68;margin:0 auto;border-radius:12px;background:#1f6b3a}
+.anim canvas{display:block;width:min(100%,780px);aspect-ratio:105/68;margin:0 auto;border-radius:14px;background:#21733f;box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06)}
 .anim .legend{display:flex;justify-content:center;gap:16px;font-size:11px;color:var(--muted);padding:8px 0 6px}
 .anim .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 /* seri */
@@ -276,6 +276,13 @@ textarea.code{width:100%;min-height:74px;background:var(--panel2);border:1px sol
   .scoreline{gap:8px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.speed .btn.on{background:var(--lime);border-color:var(--lime);color:var(--lime-ink)}
+.events .ev.new{animation:evin .5s ease both}
+@keyframes evin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.score.bump{animation:bump .7s cubic-bezier(.2,1.6,.4,1)}
+@keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.22)}100%{transform:scale(1)}}
+.mbanner{background:radial-gradient(120% 140% at 0% 0%,var(--ta-glow),transparent 55%),radial-gradient(120% 140% at 100% 0%,var(--tb-glow),transparent 55%)}
+@media (prefers-reduced-motion:reduce){.events .ev.new,.score.bump{animation:none}}
 </style>
 </head>
 <body>
@@ -321,8 +328,9 @@ textarea.code{width:100%;min-height:74px;background:var(--panel2);border:1px sol
       <div class="mstate" id="matchState"></div>
       <div class="prog"><i id="progress"></i></div>
       <div class="speed">
-        <button class="btn sm" id="spLive">Canlı izle</button>
-        <button class="btn sm" id="spFast">Hızlı</button>
+        <button class="btn sm" id="spSlow" data-sp="1100">Yavaş</button>
+        <button class="btn sm" id="spLive" data-sp="650">Normal</button>
+        <button class="btn sm" id="spFast" data-sp="220">Hızlı</button>
         <button class="btn sm" id="spEnd">Sonuca geç</button>
       </div>
     </div>
@@ -3312,6 +3320,9 @@ function simulateCore(H,A){
 
 /* ================= MAÇ GÖSTERİMİ ================= */
 let play=null;
+const TICK_MS=650; /* normal hız: 1 maç dakikası = 0,65 sn → maç ~1 dakika sürer */
+const SPEEDS=[1100,650,220];
+const prefSpeed=()=>{let v=650;try{v=Number(localStorage.getItem('derbilab.speed'))||650;}catch(e){}return SPEEDS.includes(v)?v:650;};
 function runMatch(){
   if(seriesWinner()){toast('Seri bitti. "Yeni seri" ile tekrar başla.',3000);return;}
   if(!check('A').ok||!check('B').ok){toast('Önce iki takımı da tamamla.');return;}
@@ -3329,7 +3340,7 @@ function playMatch(mt){
   m.ser={A:ser(tA),B:ser(tB)};m.matchId=Number(mt.id)||0;
   state.last=m;
   $('#matchPanel').classList.add('show');
-  startPlayback(m,Math.floor((mt.elapsed||0)/300));
+  startPlayback(m,Math.floor((mt.elapsed||0)/TICK_MS));
   setTimeout(()=>$('#matchPanel').scrollIntoView({behavior:'smooth',block:'start'}),60);
   return m;
 }
@@ -3345,17 +3356,19 @@ function startPlayback(m,from=0){
   $('#lgA').textContent=m.home.name;$('#lgB').textContent=m.away.name;
   $('#rateBox').innerHTML='<small style="color:var(--muted)">Maç bitince açıklanır.</small>';
   $('#matchNote').textContent='';
-  play={m,i:-1,timer:null,delay:300,done:false};
+  play={m,i:-1,timer:null,delay:prefSpeed(),done:false};
   animInit(m);
   renderSeries();
   const last=m.snaps.length-1;
   if(from>last){showTick(last);return;}
   showTick(from-1);
-  setSpeed(300);
+  setSpeed(play.delay);
 }
-function setSpeed(ms){
+function setSpeed(ms,remember){
   if(!play) return;
   clearInterval(play.timer);play.delay=ms;
+  if(remember){try{localStorage.setItem('derbilab.speed',String(ms));}catch(e){}}
+  document.querySelectorAll('.speed [data-sp]').forEach(b=>b.classList.toggle('on',Number(b.dataset.sp)===ms));
   play.timer=setInterval(()=>{if(play.i>=play.m.snaps.length-1){stopPlayback();return;}showTick(play.i+1);},ms);
 }
 function stopPlayback(){if(play&&play.timer){clearInterval(play.timer);play.timer=null;}}
@@ -3366,14 +3379,14 @@ function showTick(i){
   const k=$('#kicker');
   k.textContent=done?'Maç bitti · 2026/27':sn.l==='İY'?'Devre arası':i<0?'Başlama düdüğü':`Canlı · ${sn.l}'`;
   k.classList.toggle('live',!done&&i>=0&&sn.l!=='İY');
-  $('#score').innerHTML=`${sn.score.A}<span>:</span>${sn.score.B}`;
+  {const el=$('#score'), key=sn.score.A+':'+sn.score.B;if(el.dataset.k&&el.dataset.k!==key&&i>=0){el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}el.dataset.k=key;el.innerHTML=`${sn.score.A}<span>:</span>${sn.score.B}`;}
   $('#progress').style.width=((i+1)/(last+1)*100)+'%';
   const shown=m.events.filter(e=>e.idx<=i);
   const gl=side=>shown.filter(e=>e.type==='goal'&&e.side===side).length;
   $('#homeGoals').textContent=m.goals.A.slice(0,gl('A')).join(', ');
   $('#awayGoals').textContent=m.goals.B.slice(0,gl('B')).join(', ');
   const icons={goal:'⚽',shot:'◉',save:'🧤',miss:'↗',corner:'⚑',card:'🟨',red:'🟥',offside:'⚑',half:'Ⅱ',full:'🏁',info:'ⓘ'};
-  $('#events').innerHTML=shown.length?shown.slice().reverse().map(e=>`<div class="ev ${e.type} ${e.side||''}"><time>${e.type==='half'?'İY':e.type==='full'?'MS':m.timeline[e.idx].l+"'"}</time><span>${icons[e.type]||'·'}</span><div>${esc(e.text)}</div></div>`).join('')
+  $('#events').innerHTML=shown.length?shown.slice().reverse().map(e=>`<div class="ev ${e.type} ${e.side||''}${e.idx===i?' new':''}"><time>${e.type==='half'?'İY':e.type==='full'?'MS':m.timeline[e.idx].l+"'"}</time><span>${icons[e.type]||'·'}</span><div>${esc(e.text)}</div></div>`).join('')
     :'<div class="ev info"><time>0\'</time><span>ⓘ</span><div>Takımlar sahada, hakem düdüğü çaldı.</div></div>';
   const S=sn.S||{A:{poss:m.stats.A.poss,shots:0,on:0,xg:0,corners:0,offsides:0,yellows:0,reds:0,saves:0},B:{poss:m.stats.B.poss,shots:0,on:0,xg:0,corners:0,offsides:0,yellows:0,reds:0,saves:0}};
   renderStats(S.A,S.B);
@@ -3421,15 +3434,18 @@ function animColors(){const cs=getComputedStyle(document.documentElement);AN.col
 function basePos(side,x,y){const depth=(100-y)/100, lat=.07+x/100*.86;return side==='A'?{x:.05+depth*.5,y:lat}:{x:.95-depth*.5,y:1-lat};}
 function animInit(m){
   AN.cv=$('#pitchCv');if(!AN.cv||!AN.cv.getContext) return;
-  AN.ctx=AN.cv.getContext('2d');AN.m=m;AN.last=-1;AN.path=[];AN.fx=[];AN.off=new Set();AN.flash=null;AN.ball={x:.5,y:.5};AN.poss='A';
+  AN.ctx=AN.cv.getContext('2d');AN.m=m;AN.last=-1;AN.path=[];AN.fx=[];AN.off=new Set();AN.flash=null;AN.ball={x:.5,y:.5};AN.poss='A';AN.trail=[];AN.parts=[];AN.cap=null;
+  AN.short={A:shortName(m.home.name),B:shortName(m.away.name)};
   AN.reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
   animColors();
   for(const side of ['A','B']){
     const mod=side==='A'?m.home:m.away, slots=FORMS[mod.formation];
-    AN.pl[side]=mod.list.map(e=>{const s=slots[e.slot],b=basePos(side,s[3],s[4]);return {e,slot:e.slot,gk:e.code==='GK',bx:b.x,by:b.y,x:b.x,y:b.y,ph:Math.random()*6.28};});
+    let n=1;AN.pl[side]=mod.list.map(e=>{const s=slots[e.slot],b=basePos(side,s[3],s[4]),gk=e.code==='GK';return {e,slot:e.slot,gk,num:gk?1:++n,bx:b.x,by:b.y,x:b.x,y:b.y,ph:Math.random()*6.28};});
   }
   if(!AN.raf) AN.raf=requestAnimationFrame(animLoop);
 }
+const shortName=n=>{const w=String(n||'').toLocaleUpperCase('tr').replace(/[^A-ZÇĞİÖŞÜ0-9 ]/g,'').split(' ').filter(x=>x&&!['FC','SK','AFC','CF','SC','JK'].includes(x));return (w[0]||'TAK').slice(0,3);};
+const CAP_RANK={goal:9,red:8,save:6,shot:5,miss:5,card:4,corner:3,offside:3,info:2,half:7,full:7};
 const plOf=(side,slot)=>AN.pl[side].find(p=>p.slot===slot&&!AN.off.has(side+slot));
 const goalX=side=>side==='A'?1:0;
 function go(x,y,d){AN.path.push({x,y,d:AN.reduce?1:Math.max(40,d)});}
@@ -3440,6 +3456,9 @@ function animTick(i,done){
   if(i!==AN.last+1||done&&play.i===i&&i-AN.last>1){AN.last=i;AN.path=[];AN.ball={x:.5,y:.5};if(done) settle();return;}
   AN.last=i;
   const sn=m.snaps[i];
+  {let best=null;for(const e of m.events) if(e.idx===i&&(!best||(CAP_RANK[e.type]||1)>(CAP_RANK[best.type]||1))) best=e;
+   if(best){const late=best.type==='goal'?dur*.6:best.type==='save'||best.type==='miss'||best.type==='shot'?dur*.35:0;
+     AN.cap={text:best.text,type:best.type,side:best.side,t0:performance.now()+late,ttl:Math.min(5200,Math.max(2400,dur*3.2))};}}
   if(sn&&sn.l==='İY'){AN.path=[];go(.5,.5,dur*.8);return;}
   for(const e of m.events) if(e.idx===i){
     if((e.type==='card'||e.type==='red'||e.type==='offside')&&e.who!=null&&e.side){
@@ -3460,7 +3479,7 @@ function animTick(i,done){
     if(sh.res==='goal'){
       go(side==='A'?1.012:-.012,y,dur*.35);
       const scorer=p?p.e.p.name:'';
-      AN.flash={side,text:'GOL!',sub:scorer,t0:performance.now()+dur*.6,ttl:Math.max(1300,dur*4)};
+      AN.flash={side,text:'GOL!',sub:scorer,t0:performance.now()+dur*.6,ttl:Math.min(3600,Math.max(1400,dur*3.5))};
       go(side==='A'?1.012:-.012,y,dur*.6);go(.5,.5,dur*.7);
     }else if(sh.res==='save'){
       const g=AN.pl[opp].find(q=>q.gk);
@@ -3481,8 +3500,14 @@ function animTick(i,done){
   const tgt=cands[Math.floor(Math.random()*Math.min(3,cands.length))];
   if(!tgt) return;
   AN.path=AN.path.slice(0,1);
-  go(tgt.x+dir*.012,tgt.y,dur*.55);
-  if(Math.random()<.5){const n2=cands[Math.floor(Math.random()*Math.min(4,cands.length))];if(n2&&n2!==tgt) go(n2.x+dir*.012,n2.y,dur*.4);}
+  /* yavaş izlerken dakikaya daha çok pas sığar, top boşta beklemez */
+  const passes=1+(Math.random()<.5?1:0)+(dur>=600?1:0)+(dur>=1000?1:0), per=dur*.95/passes;
+  let prev=tgt;go(tgt.x+dir*.012,tgt.y,per);
+  for(let k=1;k<passes;k++){
+    const pool=AN.pl[side].filter(p=>!p.gk&&p!==prev&&!AN.off.has(side+p.slot)).sort((a,b)=>Math.hypot(a.x-prev.x,a.y-prev.y)-Math.hypot(b.x-prev.x,b.y-prev.y));
+    const nx=pool[Math.floor(Math.random()*Math.min(4,pool.length))];if(!nx) break;
+    go(nx.x+dir*.012,nx.y,per);prev=nx;
+  }
 }
 function settle(){AN.path=[];AN.ball={x:.5,y:.5};}
 function animLoop(ts){
@@ -3498,6 +3523,7 @@ function animLoop(ts){
     if(!w.sx){w.sx=AN.ball.x;w.sy=AN.ball.y;}
     AN.ball={x:w.sx+(w.x-w.sx)*ease,y:w.sy+(w.y-w.sy)*ease};
     if(k>=1) AN.path.shift();
+    AN.trail.push({x:AN.ball.x,y:AN.ball.y,t:ts});
   }
   /* oyuncular topa göre kayar */
   const bx=clamp(AN.ball.x,0,1), by=clamp(AN.ball.y,0,1), shift=(bx-.5)*.42;
@@ -3515,6 +3541,7 @@ function animLoop(ts){
   drawPitch(ts);
   AN.raf=requestAnimationFrame(animLoop);
 }
+function rrect(c,x,y,w,h,r){r=Math.min(r,h/2,w/2);c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
 function drawPitch(ts){
   const cv=AN.cv, ctx=AN.ctx, dpr=Math.min(2,window.devicePixelRatio||1);
   const W=Math.round(cv.clientWidth*dpr), H=Math.round(W*68/105);
@@ -3522,7 +3549,8 @@ function drawPitch(ts){
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
   const m=W*ANPAD, fw=W-2*m, fh=H-2*m, X=x=>m+x*fw, Y=y=>m+y*fh, U=v=>v*fw/105;
   ctx.clearRect(0,0,W,H);
-  for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#237a42':'#1f6b3a';ctx.fillRect(i*W/12,0,W/12+1,H);}
+  for(let i=0;i<12;i++){ctx.fillStyle=i%2?'#26834a':'#21733f';ctx.fillRect(i*W/12,0,W/12+1,H);}
+  {const g=ctx.createRadialGradient(W/2,H*.45,H*.15,W/2,H/2,W*.62);g.addColorStop(0,'rgba(255,255,255,.06)');g.addColorStop(1,'rgba(0,0,0,.32)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);}
   ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=Math.max(1,W/500);
   ctx.strokeRect(X(0),Y(0),fw,fh);
   ctx.beginPath();ctx.moveTo(X(.5),Y(0));ctx.lineTo(X(.5),Y(1));ctx.stroke();
@@ -3534,23 +3562,35 @@ function drawPitch(ts){
     ctx.strokeRect(s?x0-gw:x0,Y(.5)-gh/2,gw,gh);
     ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(s?x0:x0-U(2),Y(.5)-goal/2,U(2),goal);
     ctx.strokeRect(s?x0:x0-U(2),Y(.5)-goal/2,U(2),goal);
+    ctx.save();ctx.strokeStyle='rgba(255,255,255,.28)';ctx.lineWidth=1;for(let q=1;q<6;q++){const yy=Y(.5)-goal/2+goal*q/6;ctx.beginPath();ctx.moveTo(s?x0:x0-U(2),yy);ctx.lineTo(s?x0+U(2):x0,yy);ctx.stroke();}ctx.restore();
     ctx.beginPath();ctx.arc(x0+dir*U(11),Y(.5),Math.max(1.5,W/400),0,6.283);ctx.fillStyle='rgba(255,255,255,.8)';ctx.fill();
   }
-  const r=Math.max(5,W*.0115);
-  let carrier=null,cd=9;
+  const r=Math.max(7,W*.0148);
+  let carrier=null,cd=9,cside='A';
   for(const side of ['A','B']) for(const p of AN.pl[side]){
     if(AN.off.has(side+p.slot)) continue;
-    const d=Math.hypot(p.x-AN.ball.x,(p.y-AN.ball.y)*.7);if(d<cd){cd=d;carrier=p;}
-    ctx.beginPath();ctx.arc(X(p.x),Y(p.y),r,0,6.283);
-    ctx.fillStyle=p.gk?(side==='A'?'#ffd166':'#5ee7df'):AN.col[side];ctx.fill();
-    ctx.lineWidth=Math.max(1.2,r*.22);ctx.strokeStyle='rgba(255,255,255,.9)';ctx.stroke();
+    const d=Math.hypot(p.x-AN.ball.x,(p.y-AN.ball.y)*.7);if(d<cd){cd=d;carrier=p;cside=side;}
   }
+  if(carrier&&cd<.05){
+    ctx.beginPath();ctx.arc(X(carrier.x),Y(carrier.y),r*2.1,0,6.283);ctx.globalAlpha=.22;ctx.fillStyle=AN.col[cside];ctx.fill();ctx.globalAlpha=1;
+  }
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`800 ${Math.round(r*1.05)}px Inter,system-ui,sans-serif`;
+  for(const side of ['A','B']) for(const p of AN.pl[side]){
+    if(AN.off.has(side+p.slot)) continue;
+    const px=X(p.x),py=Y(p.y);
+    ctx.beginPath();ctx.ellipse(px+r*.2,py+r*.85,r*.95,r*.38,0,0,6.283);ctx.fillStyle='rgba(0,0,0,.28)';ctx.fill();
+    ctx.beginPath();ctx.arc(px,py,r,0,6.283);
+    ctx.fillStyle=p.gk?(side==='A'?'#ffd166':'#5ee7df'):AN.col[side];ctx.fill();
+    ctx.lineWidth=Math.max(1.2,r*.16);ctx.strokeStyle=p===carrier&&cd<.05?'#fff':'rgba(255,255,255,.75)';ctx.stroke();
+    ctx.fillStyle=p.gk?'#10151c':'#fff';ctx.fillText(String(p.num||''),px,py+r*.06);
+  }
+  ctx.textBaseline='alphabetic';
   ctx.lineWidth=Math.max(1,W/500);
   if(carrier&&cd<.05){
     ctx.font=`700 ${Math.max(10,W*.016)}px Inter,system-ui,sans-serif`;ctx.textAlign='center';
     ctx.fillStyle='rgba(0,0,0,.55)';const name=lastName(carrier.e.p.name), tw=ctx.measureText(name).width+10;
-    ctx.fillRect(X(carrier.x)-tw/2,Y(carrier.y)-r*3.1,tw,r*1.7);
-    ctx.fillStyle='#fff';ctx.fillText(name,X(carrier.x),Y(carrier.y)-r*1.85);
+    rrect(ctx,X(carrier.x)-tw/2,Y(carrier.y)-r*3.2,tw,r*1.75,r*.5);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillText(name,X(carrier.x),Y(carrier.y)-r*1.95);
   }
   const now=performance.now();
   AN.fx=AN.fx.filter(f=>now-f.t0<f.ttl);
@@ -3560,7 +3600,15 @@ function drawPitch(ts){
     if(f.k==='offside'){ctx.fillStyle='#ffd166';ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r*1.4,y-r*.5);ctx.lineTo(x,y);ctx.fill();ctx.fillRect(x-1,y-r,2,r*2);}
     else{ctx.fillStyle=f.k==='red'?'#ff2d2d':'#ffd400';ctx.fillRect(x-r*.5,y-r*.8,r,r*1.35);}
   }
-  const bxp=X(AN.ball.x), byp=Y(AN.ball.y), br=Math.max(3,W*.0068);
+  AN.trail=AN.trail.filter(q=>now-q.t<380);
+  if(AN.trail.length>1&&!AN.reduce){
+    ctx.lineCap='round';
+    for(let q=1;q<AN.trail.length;q++){const a=AN.trail[q-1],b=AN.trail[q],age=(now-b.t)/380;
+      ctx.strokeStyle=`rgba(255,255,255,${(.45*(1-age)).toFixed(3)})`;ctx.lineWidth=Math.max(1,W*.006*(1-age));
+      ctx.beginPath();ctx.moveTo(X(a.x),Y(a.y));ctx.lineTo(X(b.x),Y(b.y));ctx.stroke();}
+    ctx.lineCap='butt';
+  }
+  const bxp=X(AN.ball.x), byp=Y(AN.ball.y), br=Math.max(3.5,W*.0072);
   ctx.beginPath();ctx.arc(bxp+br*.4,byp+br*.5,br,0,6.283);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fill();
   ctx.beginPath();ctx.arc(bxp,byp,br,0,6.283);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=1;ctx.stroke();
   if(AN.flash){
@@ -3568,6 +3616,9 @@ function drawPitch(ts){
     if(k>1) AN.flash=null;
     else if(k>0){
       const a=k<.15?k/.15:k>.75?(1-k)/.25:1;
+      if(!AN.flash.burst&&!AN.reduce){AN.flash.burst=1;const gx=AN.flash.side==='A'?1:0;
+        for(let q=0;q<70;q++){const ang=(AN.flash.side==='A'?Math.PI:0)+(Math.random()-.5)*2.4,sp=.25+Math.random()*.55;
+          AN.parts.push({x:gx,y:.5,vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp-.25,t0:now,ttl:900+Math.random()*700,c:[AN.col[AN.flash.side],'#ffffff','#c8ff45','#ffd166'][q%4],s:.6+Math.random()*.8});}}
       ctx.globalAlpha=a*.35;ctx.fillStyle=AN.col[AN.flash.side];ctx.fillRect(0,0,W,H);ctx.globalAlpha=a;
       ctx.textAlign='center';ctx.fillStyle='#fff';ctx.font=`900 ${W*.11}px Inter,system-ui,sans-serif`;
       ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=W*.02;ctx.fillText(AN.flash.text,W/2,H*.5);
@@ -3575,43 +3626,105 @@ function drawPitch(ts){
       ctx.shadowBlur=0;ctx.globalAlpha=1;
     }
   }
+  /* konfeti */
+  if(AN.parts.length){
+    AN.parts=AN.parts.filter(q=>now-q.t0<q.ttl);
+    for(const q of AN.parts){const t=(now-q.t0)/1000,k=1-(now-q.t0)/q.ttl;
+      const x=q.x+q.vx*t*.55, y=q.y+(q.vy*t+.9*t*t)*.55;
+      ctx.globalAlpha=Math.max(0,k);ctx.fillStyle=q.c;ctx.fillRect(X(x)-W*.004*q.s,Y(y)-W*.004*q.s,W*.008*q.s,W*.005*q.s);}
+    ctx.globalAlpha=1;
+  }
+  /* skor tabelası */
+  if(play&&play.m===AN.m){
+    const mm=AN.m, last=mm.snaps.length-1, i=play.i;
+    let sc=i<0?{A:0,B:0}:mm.snaps[Math.min(i,last)].score;
+    if(AN.flash&&now<AN.flash.t0&&i>0) sc=mm.snaps[i-1].score;
+    const lbl=i<0?"0'":i>=last?'MS':mm.snaps[i].l==='İY'?'İY':mm.snaps[i].l+"'";
+    const fs=Math.max(10,W*.019);ctx.font=`800 ${fs}px Inter,system-ui,sans-serif`;ctx.textBaseline='middle';
+    const parts=[[AN.short.A,AN.col.A],[` ${sc.A} - ${sc.B} `,'#fff'],[AN.short.B,AN.col.B]];
+    const wTxt=parts.reduce((t,p)=>t+ctx.measureText(p[0]).width,0), wMin=ctx.measureText(lbl).width;
+    const ph=fs*1.9, pw=wTxt+wMin+fs*2.6, px=W/2-pw/2, py=H*.035;
+    ctx.fillStyle='rgba(10,14,20,.72)';rrect(ctx,px,py,pw,ph,ph/2);ctx.fill();
+    ctx.fillStyle='#c8ff45';ctx.textAlign='left';ctx.fillText(lbl,px+fs*.9,py+ph/2);
+    let cx=px+fs*.9+wMin+fs*.8;
+    for(const [t,c] of parts){ctx.fillStyle=c;ctx.fillText(t,cx,py+ph/2);cx+=ctx.measureText(t).width;}
+    ctx.textBaseline='alphabetic';ctx.textAlign='center';
+  }
+  /* son olayın yazısı */
+  if(AN.cap){
+    const k=(now-AN.cap.t0)/AN.cap.ttl;
+    if(k>1) AN.cap=null;
+    else if(k>0){
+      const a=k<.08?k/.08:k>.8?(1-k)/.2:1;
+      const fs=Math.max(10,W*.0175);ctx.font=`700 ${fs}px Inter,system-ui,sans-serif`;
+      let t=AN.cap.text;const maxW=W*.82;
+      while(ctx.measureText(t).width>maxW&&t.length>8) t=t.slice(0,-2);
+      if(t!==AN.cap.text) t=t.replace(/\s*\S*$/,'')+'…';
+      const tw=ctx.measureText(t).width, ph=fs*2, pw=tw+fs*2.2, px=W/2-pw/2, py=H-H*.035-ph+(1-a)*fs*.6;
+      ctx.globalAlpha=a;ctx.fillStyle='rgba(10,14,20,.78)';rrect(ctx,px,py,pw,ph,fs*.5);ctx.fill();
+      ctx.fillStyle=AN.cap.side?AN.col[AN.cap.side]:'#ffd166';ctx.fillRect(px,py+fs*.35,Math.max(3,fs*.25),ph-fs*.7);
+      ctx.fillStyle=AN.cap.type==='goal'?'#c8ff45':'#fff';ctx.textAlign='left';ctx.textBaseline='middle';
+      ctx.fillText(t,px+fs*1.1,py+ph/2);ctx.textBaseline='alphabetic';ctx.textAlign='center';ctx.globalAlpha=1;
+    }
+  }
 }
 window.addEventListener('resize',()=>{if(AN.cv&&!AN.raf&&$('#matchPanel').classList.contains('show')) AN.raf=requestAnimationFrame(animLoop);});
 
-/* ================= ONLINE (tarayıcıdan tarayıcıya) =================
+/* ================= ONLINE (aktarma sunucusu üzerinden) =================
    Odayı kuran kişi ev sahibidir: oyun durumu onda tutulur ve herkese gönderilir.
-   Bağlantıyı PeerJS (WebRTC) kurar; ortadaki sunucu sadece tanıştırır, oyun verisi doğrudan akar.
+   Mesajlar herkese açık bir MQTT aktarma sunucusundan geçer (WebSocket/TLS). Doğrudan
+   tarayıcı bağlantısı gerekmediği için mobil ağlarda ve CGNAT arkasında da çalışır.
+   Ev sahibi birden fazla sunucuya aynı anda bağlanır; misafir ilk ulaşabildiğinden girer.
    Maçlar tohumlu rastgelelikle oynanır: aynı tohum + aynı kadrolar = herkeste birebir aynı maç. */
-const NET_PREFIX='derbilab26-';
 const CODE_CHARS='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const PEER_SRC=['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'];
-let net=null, peerLib=null;
+const MQTT_SRC=['https://cdn.jsdelivr.net/npm/mqtt@5.17.0/dist/mqtt.min.js','https://unpkg.com/mqtt@5.17.0/dist/mqtt.min.js'];
+const BROKERS=(()=>{
+  let q=null;try{q=new URLSearchParams(location.search).get('mqtt');}catch(e){}
+  if(q&&/^wss?:\/\/[a-z0-9.-]+:\d{2,5}(\/[a-z0-9_\/-]*)?$/i.test(q)) return [q];  /* test/kendi sunucun: ?mqtt=wss://host:port/mqtt */
+  return ['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+})();
+const TOPIC=code=>'derbilab26/'+code;
+let net=null, mqttLib=null;
 const store={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}}};
 const myCid=(()=>{let c=store.get('derbilab.cid');if(!c||!/^[a-z0-9]{6,16}$/.test(c)){c=Math.random().toString(36).slice(2,12).padEnd(8,'0');store.set('derbilab.cid',c);}return c;})();
 const cleanName=s=>String(s||'').replace(/[\u0000-\u001f\u007f<>]/g,'').trim().slice(0,20)||'Oyuncu';
 const nick=()=>cleanName(store.get('derbilab.nick'));
 
-function loadPeer(){
-  if(window.Peer) return Promise.resolve(window.Peer);
-  if(peerLib) return peerLib;
-  peerLib=new Promise((res,rej)=>{
+function loadMqtt(){
+  if(window.mqtt&&window.mqtt.connect) return Promise.resolve(window.mqtt);
+  if(mqttLib) return mqttLib;
+  mqttLib=new Promise((res,rej)=>{
     let i=0;
     const next=()=>{
-      if(i>=PEER_SRC.length){peerLib=null;rej(new Error('lib'));return;}
-      const s=document.createElement('script');s.src=PEER_SRC[i++];s.async=true;
-      s.onload=()=>window.Peer?res(window.Peer):next();
+      if(i>=MQTT_SRC.length){mqttLib=null;rej(new Error('lib'));return;}
+      const s=document.createElement('script');s.src=MQTT_SRC[i++];s.async=true;
+      s.onload=()=>window.mqtt&&window.mqtt.connect?res(window.mqtt):next();
       s.onerror=()=>{s.remove();next();};
       document.head.appendChild(s);
     };
     next();
   });
-  return peerLib;
+  return mqttLib;
 }
-function peerOpts(){
-  const base={debug:0,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}};
-  const q=new URLSearchParams(location.search).get('peer');  /* kendi PeerJS sunucun için: ?peer=host:port */
-  if(q&&/^[a-z0-9.-]+:\d{2,5}$/i.test(q)){const [host,port]=q.split(':');return {...base,host,port:Number(port),path:'/',secure:location.protocol==='https:'};}
-  return base;
+const dec=typeof TextDecoder!=='undefined'?new TextDecoder():null;
+function parseMsg(buf){
+  if(!buf||!buf.length||buf.length>400000) return null;
+  try{const d=JSON.parse(typeof buf==='string'?buf:dec.decode(buf));return d&&typeof d==='object'&&!Array.isArray(d)?d:null;}catch(e){return null;}
+}
+function pub(c,topic,obj,opts){if(c&&c.connected){try{c.publish(topic,typeof obj==='string'?obj:JSON.stringify(obj),opts||{qos:0});}catch(e){}}}
+/* Tek bir sunucuya bağlan. İlk bağlantı süre içinde kurulamazsa vazgeç; kurulduktan sonra kopunca kendisi yeniden dener. */
+function brokerConnect(url,o,timeout=7000){
+  return new Promise((res,rej)=>{
+    let done=false,c;
+    try{c=window.mqtt.connect(url,{clientId:'dl_'+myCid+'_'+Math.random().toString(36).slice(2,7),clean:true,keepalive:20,
+      reconnectPeriod:2500,connectTimeout:timeout,protocolVersion:4,will:o.will});}catch(e){rej(e);return;}
+    const t=setTimeout(()=>{if(!done){done=true;try{c.end(true);}catch(e){}rej(new Error('timeout'));}},timeout+300);
+    c.on('connect',()=>{if(!done){done=true;clearTimeout(t);res(c);}o.onUp&&o.onUp(c);});
+    c.on('message',(topic,buf)=>o.onMsg&&o.onMsg(c,topic,buf));
+    c.on('offline',()=>o.onDown&&o.onDown(c));
+    c.on('close',()=>o.onDown&&o.onDown(c));
+    c.on('error',()=>{});
+  });
 }
 const memberList=()=>!net?[]:net.role==='host'?[...net.members.values()].map(m=>({cid:m.cid,name:m.name,seat:m.seat,host:m.cid===myCid})):net.members;
 function seatHolder(side){const m=memberList().find(x=>x.seat===side);return m?m.name+(m.host?' (ev sahibi)':''):null;}
@@ -3619,30 +3732,68 @@ const inviteLink=()=>net&&/^https?:$/.test(location.protocol)?location.origin+lo
 function applyRemote(){if(!net) return;net.applying=true;try{render();if(picker) renderPickerList();}finally{net.applying=false;}}
 
 /* ---- ev sahibi ---- */
-async function hostRoom(tries=0){
+async function hostRoom(){
   if(net) return;
-  let Peer;try{Peer=await loadPeer();}catch(e){toast('Online kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.',4500);return;}
+  try{await loadMqtt();}catch(e){toast('Online kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.',4500);return;}
   if(net) return;
   const code=Array.from({length:5},()=>CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]).join('');
-  const peer=new Peer(NET_PREFIX+code,peerOpts());
-  const me={role:'host',peer,code,status:'connecting',mySeat:'A',members:new Map(),match:null,timer:null,applying:false};
+  const T=TOPIC(code);
+  const me={role:'host',code,status:'connecting',mySeat:'A',members:new Map(),conns:new Map(),clients:new Set(),match:null,timer:null,tick:null,applying:false,upAt:0,lastSweep:Date.now()};
   me.members.set(myCid,{cid:myCid,name:nick(),seat:'A',conn:null});
-  net=me;
-  peer.on('open',()=>{if(net!==me) return;me.status='open';render();toast(`Oda kuruldu: ${code}`,2600);});
-  peer.on('connection',conn=>{
-    conn.on('data',d=>hostOnData(me,conn,d));
-    conn.on('close',()=>hostDrop(me,conn));
-    conn.on('error',()=>hostDrop(me,conn));
-  });
-  peer.on('disconnected',()=>{if(net===me&&!peer.destroyed){try{peer.reconnect();}catch(e){}}});
-  peer.on('error',e=>{
-    if(net!==me) return;
-    if(e&&e.type==='unavailable-id'&&tries<3){net=null;try{peer.destroy();}catch(x){}hostRoom(tries+1);return;}
-    if(e&&e.type==='peer-unavailable') return;
-    if(me.status==='open'&&e&&['network','socket-error','server-error','socket-closed'].includes(e.type)){toast('Tanıştırma sunucusu koptu; içerideki oyuncular oynamaya devam edebilir.',4000);return;}
-    netFail(e);
-  });
-  render();
+  net=me;render();
+  const up=()=>[...me.clients].some(c=>c.connected);
+  const setStatus=()=>{const s=up()?'open':'connecting';if(s!==me.status){me.status=s;if(s==='open') me.upAt=Date.now();render();}};
+  const o={
+    will:{topic:T+'/alive',payload:'',retain:true,qos:1},
+    onUp:c=>{
+      if(net!==me){try{c.end(true);}catch(e){}return;}
+      me.clients.add(c);
+      c.subscribe(T+'/h',{qos:0});
+      pub(c,T+'/alive',{t:'alive',at:Date.now()},{qos:1,retain:true});
+      const first=me.status!=='open'&&!me.announced;
+      setStatus();
+      if(first){me.announced=true;toast(`Oda kuruldu: ${code}`,2600);}
+      broadcastNow();
+    },
+    onDown:()=>{if(net===me) setStatus();},
+    onMsg:(c,topic,buf)=>{if(net===me&&topic===T+'/h') hostRecv(me,c,buf);}
+  };
+  const tries=BROKERS.map(u=>brokerConnect(u,o).catch(()=>null));
+  me.tick=setInterval(()=>hostSweep(me),5000);
+  const all=await Promise.all(tries);
+  if(net!==me){for(const c of all) if(c) try{c.end(true);}catch(e){}return;}
+  if(!all.some(Boolean)) netFail('Aktarma sunucularına ulaşılamadı. İnternetini kontrol et, biraz sonra tekrar dene.');
+}
+/* Misafirden gelen her mesaj: kim olduğunu bul, bağlantı nesnesini hazırla, oyun mantığına ilet */
+function hostRecv(me,c,buf){
+  const d=parseMsg(buf);if(!d) return;
+  const cid=String(d.from||'');
+  if(!/^[a-z0-9]{6,16}$/.test(cid)||cid===myCid) return;
+  const T=TOPIC(me.code);
+  let conn=me.conns.get(cid);
+  if(!conn||conn.client!==c){
+    conn={peer:cid,cid:null,client:c,open:true,seen:Date.now(),send:o=>pub(c,T+'/g/'+cid,o),close(){this.open=false;}};
+    me.conns.set(cid,conn);
+  }
+  conn.seen=Date.now();
+  if(d.t==='bye'){hostDrop(me,conn);me.conns.delete(cid);return;}
+  if(d.t==='ping'){
+    const m=me.members.get(cid);
+    if(!m||m.conn!==conn) conn.send({t:'who'});  /* tanımıyorum: kendini yeniden tanıt */
+    else conn.send({t:'hb'});
+    return;
+  }
+  hostOnData(me,conn,d);
+}
+/* Sessiz kalan misafiri at. Ev sahibinin kendisi uyuduysa (telefon kilitlendi) kimseyi cezalandırma. */
+function hostSweep(me){
+  if(net!==me) return;
+  const now=Date.now(), gap=now-me.lastSweep;me.lastSweep=now;
+  if(gap>15000||me.status!=='open'||now-me.upAt<30000){for(const k of me.conns.values()) k.seen=now;return;}
+  for(const m of [...me.members.values()]){
+    if(m.cid===myCid||!m.conn) continue;
+    if(now-m.conn.seen>30000) hostDrop(me,m.conn);
+  }
 }
 function hostOnData(me,conn,d){
   if(net!==me||!d||typeof d!=='object') return;
@@ -3703,23 +3854,70 @@ async function joinRoom(raw){
   if(net) return;
   const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5);
   if(code.length!==5){toast('Oda kodu 5 karakter olmalı.',3000);return;}
-  let Peer;try{Peer=await loadPeer();}catch(e){toast('Online kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.',4500);return;}
+  try{await loadMqtt();}catch(e){toast('Online kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.',4500);return;}
   if(net) return;
-  const peer=new Peer(peerOpts());
-  const me={role:'guest',peer,code,status:'connecting',mySeat:null,members:[],seenMatch:0,first:true,timer:null,lastSent:'',applying:false};
-  net=me;
-  const fail=setTimeout(()=>{if(net===me&&me.status!=='open'){toast('Odaya bağlanılamadı. Kod doğru mu, ev sahibi sayfayı açık tutuyor mu?',5000);leaveRoom(true);}},20000);
-  peer.on('open',()=>{
+  const T=TOPIC(code);
+  const me={role:'guest',code,status:'connecting',mySeat:null,members:[],seenMatch:0,first:true,timer:null,tick:null,lastSent:'',applying:false,
+    client:null,found:false,lastHost:0,hostLost:0};
+  me.conn={open:false,send:o=>pub(me.client,T+'/h',{...o,from:myCid}),close(){}};
+  net=me;render();
+  const hello=()=>me.conn.send({t:'hello',cid:myCid,name:nick()});
+  const gotHost=()=>{
+    me.found=true;me.lastHost=Date.now();
+    if(me.hostLost){me.hostLost=0;toast('Ev sahibi geri geldi.',2200);}
+    if(me.status!=='open'){me.status='open';me.conn.open=true;render();}
+  };
+  const o={
+    will:{topic:T+'/h',payload:JSON.stringify({t:'bye',from:myCid}),qos:0,retain:false},
+    onUp:c=>{
+      if(net!==me||(me.client&&me.client!==c)){try{c.end(true);}catch(e){}return;}
+      me.client=c;
+      c.subscribe([T+'/g/'+myCid,T+'/alive'],{qos:0});
+      hello();
+    },
+    onDown:c=>{if(net===me&&c===me.client&&me.status==='open'){me.status='connecting';me.conn.open=false;render();}},
+    onMsg:(c,topic,buf)=>{
+      if(net!==me||c!==me.client) return;
+      if(topic===T+'/alive'){
+        if(buf&&buf.length){me.found=true;}
+        else if(me.found&&!me.hostLost){me.hostLost=Date.now();toast('Ev sahibinin bağlantısı koptu, bekleniyor…',3500);if(me.status==='open'){me.status='connecting';me.conn.open=false;render();}}
+        return;
+      }
+      const d=parseMsg(buf);if(!d) return;
+      gotHost();
+      if(d.t==='hb') return;
+      if(d.t==='who'){hello();return;}
+      if(d.t==='closed'){toast('Ev sahibi odayı kapattı.',4000);leaveRoom(true);return;}
+      guestOnData(me,d);
+    }
+  };
+  /* Sunucuları sırayla dene: bağlan, odayı ara; oda yoksa sıradakine geç. */
+  let reached=false;
+  for(const url of BROKERS){
     if(net!==me) return;
-    const conn=peer.connect(NET_PREFIX+code,{reliable:true,serialization:'json'});
-    me.conn=conn;
-    conn.on('open',()=>{if(net!==me) return;clearTimeout(fail);me.status='open';conn.send({t:'hello',cid:myCid,name:nick()});render();});
-    conn.on('data',d=>guestOnData(me,d));
-    conn.on('close',()=>{if(net===me){toast('Oda kapandı ya da bağlantı koptu.',4000);leaveRoom(true);}});
-    conn.on('error',()=>{});
-  });
-  peer.on('error',e=>{if(net!==me) return;clearTimeout(fail);netFail(e);});
-  render();
+    let c;try{c=await brokerConnect(url,o,6000);}catch(e){continue;}
+    reached=true;
+    if(net!==me){try{c.end(true);}catch(e){}return;}
+    const t0=Date.now();
+    while(net===me&&!me.found&&Date.now()-t0<6000) await new Promise(r=>setTimeout(r,150));
+    if(net!==me) return;
+    if(me.found) break;
+    try{c.end(true);}catch(e){}
+    me.client=null;
+  }
+  if(net!==me) return;
+  if(!me.found){
+    toast(reached?'Bu kodla açık bir oda yok. Kodu ve ev sahibinin sayfayı açık tuttuğunu kontrol et.':'Aktarma sunucularına ulaşılamadı. İnternetini kontrol et.',5500);
+    leaveRoom(true);return;
+  }
+  me.tick=setInterval(()=>{
+    if(net!==me) return;
+    me.conn.send({t:me.status==='open'?'ping':'hello',cid:myCid,name:nick()});
+    const quiet=Date.now()-(me.lastHost||Date.now());
+    if(quiet>15000&&me.status==='open'){me.status='connecting';me.conn.open=false;render();}
+    if(quiet>120000){toast('Ev sahibine 2 dakikadır ulaşılamıyor; odadan çıkıldı.',5000);leaveRoom(true);}
+  },5000);
+  if(!me.lastHost) me.lastHost=Date.now();
 }
 function guestOnData(me,d){
   if(net!==me||!d||typeof d!=='object') return;
@@ -3743,7 +3941,7 @@ function guestOnData(me,d){
   if(mt&&typeof mt==='object'&&Number.isFinite(mt.id)&&mt.id!==me.seenMatch){
     me.seenMatch=mt.id;
     const el=Math.max(0,Number(mt.elapsed)||0);
-    if(el<45000) playMatch({id:mt.id,seed:Number(mt.seed)>>>0,teams:mt.teams,elapsed:el});
+    if(el<240000) playMatch({id:mt.id,seed:Number(mt.seed)>>>0,teams:mt.teams,elapsed:el});
   }
 }
 function netLocalChange(){
@@ -3776,22 +3974,23 @@ function requestSeat(s){
 function leaveRoom(silent){
   if(!net) return;
   const n=net;net=null;
-  clearTimeout(n.timer);
-  try{if(n.conn) n.conn.close();}catch(e){}
-  if(n.role==='host') for(const m of n.members.values()){try{m.conn&&m.conn.close();}catch(e){}}
-  try{n.peer.destroy();}catch(e){}
+  clearTimeout(n.timer);clearInterval(n.tick);
+  if(n.role==='host'){
+    for(const m of n.members.values()) if(m.conn) m.conn.send({t:'closed'});
+    for(const c of n.clients){
+      try{c.publish(TOPIC(n.code)+'/alive','',{qos:1,retain:true},()=>{try{c.end();}catch(e){}});}catch(e){}
+      setTimeout(()=>{try{c.end(true);}catch(e){}},1500);
+    }
+  }else{
+    try{n.conn.send({t:'bye'});}catch(e){}
+    const c=n.client;setTimeout(()=>{try{c&&c.end(true);}catch(e){}},400);
+  }
   render();
   if($('#modal').dataset.kind==='net') openNet();
   if(!silent) toast('Odadan çıktın.');
 }
-function netFail(e){
-  const type=e&&e.type;
-  const msg={'peer-unavailable':'Bu kodla açık bir oda yok. Kodu ve ev sahibinin sayfayı açık tuttuğunu kontrol et.',
-    'network':'Tanıştırma sunucusuna ulaşılamadı. İnternetini kontrol et.','server-error':'Tanıştırma sunucusu cevap vermedi, biraz sonra dene.',
-    'socket-error':'Tanıştırma sunucusuyla bağlantı koptu.','socket-closed':'Tanıştırma sunucusuyla bağlantı koptu.',
-    'browser-incompatible':'Bu tarayıcı online modu desteklemiyor.',
-    'webrtc':'Doğrudan bağlantı kurulamadı. Başka bir ağ dene ya da "Kodla paylaş" ile oyna.'}[type]||'Online bağlantı kurulamadı.';
-  toast(msg,5000);
+function netFail(msg){
+  toast(msg||'Online bağlantı kurulamadı.',5000);
   leaveRoom(true);
 }
 function netUI(){
@@ -3799,7 +3998,7 @@ function netUI(){
   if(!net){bar.hidden=true;bar.innerHTML='';$('#netBtn').textContent='Online oyna';return;}
   const list=memberList(), ok=net.status==='open';
   bar.hidden=false;
-  bar.innerHTML=`<span><span class="dot ${ok?'':'wait'}"></span>${ok?'Online':'Bağlanıyor…'} · Oda <b>${esc(net.code)}</b> · ${net.mySeat?`Sen: Takım ${net.mySeat}`:'İzleyicisin'} · ${list.length||1} kişi${net.role==='host'?' · ev sahibisin, sayfayı kapatma':''}</span><button class="btn sm" data-netbar="1">Oda</button>`;
+  bar.innerHTML=`<span><span class="dot ${ok?'':'wait'}"></span>${ok?'Online':net.role==='guest'&&!net.found?'Oda aranıyor…':'Bağlanıyor…'} · Oda <b>${esc(net.code)}</b> · ${net.mySeat?`Sen: Takım ${net.mySeat}`:'İzleyicisin'} · ${list.length||1} kişi${net.role==='host'?' · ev sahibisin, sayfayı kapatma':''}</span><button class="btn sm" data-netbar="1">Oda</button>`;
   $('#netBtn').textContent='Oda: '+net.code;
   if($('#modal').dataset.kind==='net'&&$('#modal').classList.contains('show')) openNet();
 }
@@ -3813,13 +4012,13 @@ function openNet(prefill){
       <div><h4>Oda kur</h4><p>Sen Takım A olursun, ilk gelen arkadaşın Takım B. Sonra gelenler izler. Oda, sen bu sayfayı açık tuttukça yaşar.</p>
         <div class="nrow" style="margin-top:8px"><button class="btn primary" data-net="host">Oda kur</button></div></div>
       <div><h4>Odaya katıl</h4><div class="nrow"><input type="text" id="joinIn" maxlength="8" placeholder="Oda kodu (ör. K7Q2M)" value="${esc(String(prefill||'').slice(0,8))}" autocapitalize="characters" autocomplete="off"><button class="btn cyan" data-net="join">Katıl</button></div></div>
-      <p>Bağlantı doğrudan tarayıcılar arasında kurulur. Bazı okul, iş ya da mobil ağlar buna izin vermez; bağlanamazsanız "Kodla paylaş" ile oynayabilirsiniz.</p>
+      <p>Mesajlar herkese açık bir aktarma sunucusundan geçer, o yüzden mobil veride ve çoğu ağda çalışır. Sunucu herkese açık: oyun dışında özel bir şey yazma. Ev sahibi sayfayı kapatırsa oda da kapanır.</p>
     </div>`;
   }else{
     const list=memberList(), link=inviteLink();
     body=`<div class="npanel">
       <div><h4>Oda kodu</h4><div class="bigcode">${esc(net.code)}</div>
-        <p>${net.status==='open'?'Arkadaşların "Online oyna" → "Odaya katıl" ile bu kodu girer.':'Bağlanıyor…'}</p>
+        <p>${net.status==='open'?'Arkadaşların "Online oyna" → "Odaya katıl" ile bu kodu girer.':net.role==='guest'&&!net.found?'Oda aranıyor…':'Bağlanıyor…'}</p>
         ${link&&net.status==='open'?`<div class="nrow" style="margin-top:8px"><button class="btn sm" data-net="copylink">Davet linkini kopyala</button></div>`:''}</div>
       <div><h4>Odadakiler</h4><div style="display:grid;gap:6px">${list.map(x=>`<div class="mem"><span>${esc(x.name)}${x.cid===myCid?' (sen)':''}${x.host?' · ev sahibi':''}</span><span>${x.seat?'Takım '+x.seat:'izleyici'}</span></div>`).join('')||'<p>Bağlanınca burada görünür.</p>'}</div></div>
       <div><h4>Koltuğun</h4><div class="nrow">
@@ -3901,8 +4100,8 @@ $('#modal').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='jo
 $('#budget').addEventListener('change',e=>{if(net&&net.role!=='host'){render();return;}state.budget=Number(e.target.value);render();});
 $('#startBtn').addEventListener('click',runMatch);
 $('#rematchBtn').addEventListener('click',runMatch);
-$('#spLive').addEventListener('click',()=>{if(play&&play.i<play.m.snaps.length-1) setSpeed(300);});
-$('#spFast').addEventListener('click',()=>{if(play&&play.i<play.m.snaps.length-1) setSpeed(60);});
+document.querySelectorAll('.speed [data-sp]').forEach(b=>b.addEventListener('click',()=>{if(play&&play.i<play.m.snaps.length-1) setSpeed(Number(b.dataset.sp),true);}));
+
 $('#spEnd').addEventListener('click',()=>{if(play){stopPlayback();showTick(play.m.snaps.length-1);}});
 $('#editBtn').addEventListener('click',()=>{stopPlayback();$('#matchPanel').classList.remove('show');window.scrollTo({top:0,behavior:'smooth'});});
 $('#resetBtn').addEventListener('click',()=>{
@@ -3957,6 +4156,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal').classLi
 load();
 render();
 {const q=new URLSearchParams(location.search).get('oda');if(q) setTimeout(()=>openNet(q),50);}
+window.addEventListener('pagehide',()=>{if(net&&net.role==='host'){for(const m of net.members.values()) if(m.conn) m.conn.send({t:'closed'});for(const c of net.clients) pub(c,TOPIC(net.code)+'/alive','',{qos:0,retain:true});}else if(net&&net.conn) net.conn.send({t:'bye'});});
 window.__derbi={players,model,simulate,state,FORMS,penalty,effOvr,attackMods,autoFill,openPicker,renderPickerList,setFormation,runMatch,showTick,stopPlayback,render,setPlayer,getPlay:()=>play,getPicker:()=>picker,getNet:()=>net,hostRoom,joinRoom,leaveRoom,netAction,ser,deser,teamCode,matchCode,parseCode,modelOf,playMatch};
 }
 </script>

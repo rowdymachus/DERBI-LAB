@@ -15,8 +15,11 @@ Arkadaşlarınla aynı transfer bütçesiyle kadro kur, taktiğini gizlice seç,
 - **Online oyna → Oda kur** ile 5 harfli bir oda kodu alırsın. Sen Takım A olursun.
 - Arkadaşın **Odaya katıl** ile kodu girer ve Takım B olur. Sonra gelenler izler.
 - Herkes sadece kendi kadrosunu değiştirebilir. Taktikler düdük çalana kadar rakipten gizlidir.
-- Bağlantı tarayıcıdan tarayıcıya kurulur (PeerJS / WebRTC). Oda, kuran kişi sayfayı açık tuttukça yaşar.
-- Bazı okul, iş ya da mobil ağlar doğrudan bağlantıya izin vermez. O zaman **Kodla paylaş** ile kadro kodlarını WhatsApp'tan gönderip oynayabilirsiniz.
+- Mesajlar herkese açık bir MQTT aktarma sunucusundan geçer (önce broker.emqx.io, olmazsa HiveMQ ve Mosquitto). Doğrudan bağlantı gerekmediği için mobil veride ve CGNAT arkasında da çalışır.
+- Sunucu herkese açık: oyun verisi dışında özel bir şey göndermeyin.
+- Oda, kuran kişi sayfayı açık tuttukça yaşar. Telefonda ev sahibi uygulamadan çıkarsa bağlantı kopabilir; geri dönünce kendiliğinden toparlanır.
+- Hiçbir şey çalışmazsa **Kodla paylaş** ile kadro kodlarını WhatsApp'tan gönderip oynayabilirsiniz.
+- Kendi sunucunla denemek için: `?mqtt=wss://sunucu:port/mqtt`
 
 ## Uygulama olarak yükle
 
