@@ -1,1 +1,38 @@
-# DERBI-LAB
+# DERBİ LAB · Football Manager Lite
+
+Arkadaşlarınla aynı transfer bütçesiyle kadro kur, taktiğini gizlice seç, maçı canlı izle.
+İlk 5 galibiyeti alan seriyi kazanır.
+
+## Nasıl oynanır
+
+1. Bütçeyi seç, ilk 11'ini kur (2.000'den fazla gerçek oyuncu, 2026/27 sezonu).
+2. 14 taktik arasından 3 tanesini seç. Her taktiğin güçlü ve zayıf olduğu bir karşılığı var.
+3. Düdüğü çal: maç sahada animasyonla, dakika dakika oynanır.
+4. İlk 5 galibiyete ulaşan takım seriyi kazanır. Beraberlikler sayılmaz.
+
+## Online oyna
+
+- **Online oyna → Oda kur** ile 5 harfli bir oda kodu alırsın. Sen Takım A olursun.
+- Arkadaşın **Odaya katıl** ile kodu girer ve Takım B olur. Sonra gelenler izler.
+- Herkes sadece kendi kadrosunu değiştirebilir. Taktikler düdük çalana kadar rakipten gizlidir.
+- Bağlantı tarayıcıdan tarayıcıya kurulur (PeerJS / WebRTC). Oda, kuran kişi sayfayı açık tuttukça yaşar.
+- Bazı okul, iş ya da mobil ağlar doğrudan bağlantıya izin vermez. O zaman **Kodla paylaş** ile kadro kodlarını WhatsApp'tan gönderip oynayabilirsiniz.
+
+## Uygulama olarak yükle
+
+Telefonda tarayıcının menüsünden **Ana ekrana ekle**, bilgisayarda Chrome'daki **Uygulamayı yükle** düğmesi.
+
+## Dosyalar
+
+| Dosya | Ne işe yarar |
+|---|---|
+| `index.html` | Oyunun tamamı (veri, motor, arayüz tek dosyada) |
+| `manifest.webmanifest`, `icons/` | Uygulama simgesi ve yükleme bilgisi |
+| `sw.js` | Sayfayı internetsiz de açabilmek için önbellek |
+
+## Veri notu
+
+Kulüpler 2026 yaz transfer dönemine göre güncellendi. En değerli oyuncuların piyasa değerleri
+Transfermarkt'ın 2026 sonbahar güncellemelerinden (haber kaynakları üzerinden) alındı; diğer değerler
+yaklaşık tahmindir. OVR puanları oyun dengesi için hazırlanmış tahmini puanlardır, resmi reyting değildir.
+Formalar kulüp renklerinden çizilir; logo veya oyuncu fotoğrafı kullanılmaz.
