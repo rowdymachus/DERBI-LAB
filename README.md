@@ -21,6 +21,13 @@ Arkadaşlarınla aynı transfer bütçesiyle kadro kur, taktiğini gizlice seç,
 - Hiçbir şey çalışmazsa **Kodla paylaş** ile kadro kodlarını WhatsApp'tan gönderip oynayabilirsiniz.
 - Kendi sunucunla denemek için: `?mqtt=wss://sunucu:port/mqtt`
 
+## Ses ve efektler
+
+- Bütün sesler tarayıcıda kodla üretilir (tribün uğultusu, hakem düdüğü, top vuruşu, gol patlaması, korna, fanfar). Dosya indirilmez.
+- Sağ üstteki 🔊 düğmesi sesi kapatır, seçim hatırlanır. Tarayıcılar ilk dokunuştan önce ses çalmaz.
+- Maç açılışı, gol sarsıntısı ve konfeti, maç sonu kartı, şampiyonluk havai fişekleri. Telefonda gollerde titreşim.
+- Sistemde "hareketi azalt" açıksa animasyonlar kapanır.
+
 ## Uygulama olarak yükle
 
 Telefonda tarayıcının menüsünden **Ana ekrana ekle**, bilgisayarda Chrome'daki **Uygulamayı yükle** düğmesi.
